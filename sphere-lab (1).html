@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Determining the Capacitance of a Sphere in Free Space</title>
+<meta name="claude:search" content="A 3D virtual physics lab in Kurdish (Sorani) for the capacitance of a conducting sphere. You wire a high voltage supply, Faraday cup, electrometer amplifier and voltmeter, charge spheres, measure charge and fill the lab tables.">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1118;--pn:#131d29;--tx:#e6eef7;--ac:#4dd4ac;--ln:#263648;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.7}
+main{max-width:900px;margin:auto;padding:10px}h1{font-size:1.1rem;direction:ltr;margin:6px 0 10px}h2{font-size:1.05rem;color:var(--ac);margin:0 0 6px}
+#view{position:relative;height:60vh;min-height:340px;border-radius:20px;overflow:hidden;border:1px solid var(--ln);background:radial-gradient(circle at 50% 30%,#3d6272,#0b171d 78%)}
+canvas.gl{display:block;touch-action:none}
+#msg{position:absolute;top:8px;left:8px;right:8px;background:#08151bcc;border-radius:12px;padding:6px 10px;font-size:.85rem;pointer-events:none}
+#tools{position:absolute;bottom:8px;left:8px;right:8px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+section{background:var(--pn);border:1px solid var(--ln);border-radius:18px;padding:12px;margin-top:10px}
+button,select{font:inherit;background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:999px;padding:5px 12px;cursor:pointer}
+button.p,button.on{background:var(--ac);color:var(--bg)}button:focus-visible,input:focus-visible{outline:2px solid var(--ac)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+table{width:100%;border-collapse:collapse;text-align:center;direction:ltr;margin-bottom:12px}td,th{border:1px solid var(--ln);padding:2px;font-size:.85rem}th{background:var(--ac);color:var(--bg)}
+td input{width:100%;min-width:0;font:inherit;text-align:center;background:transparent;color:inherit;border:0;padding:5px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Experiment 4: Capacitance of a Sphere</h1>
+<div id="view"><div id="msg">دەست لە دوو جەمسەر بدە بۆ بەستنی وایەر. بۆ لابردن دەست لە وایەرەکە بدە، پاشان ×.</div>
+<div id="tools"><button id="zi" aria-label="نزیککردنەوە">+</button><button id="zo" aria-label="دوورخستنەوە">−</button><button data-f="0,1,0,.95,1">3D</button><button data-f="0,0,0,.05,1">سەرەوە</button><button data-f="-5,1,0,1.1,.55">سەرچاوە و گۆ</button><button data-f="4,2,0,1.1,.55">کوپ و ئەمپلیفایەر</button></div></div>
+
+<section>
+<div class="row"><b>گۆ:</b><span id="db" class="row"></span></div>
+<div class="row"><b>U:</b><button id="um" aria-label="کەمکردن">−</button><output id="uo" dir="ltr"></output><button id="up" aria-label="زیادکردن">+</button><button id="pw"></button></div>
+<div class="row"><button id="s1">١. داڕشتنەوەی گۆ</button><button id="s2">٢. بارگاویکردنی گۆ</button><button id="s3">٣. داڕشتنەوەی کوپ</button><button id="s4">٤. گۆ بخە ناو کوپ</button><button id="rc" class="p">٥. تۆمارکردنی Q</button></div>
+<div class="row" id="live"></div>
+<div class="row"><button id="au">بەستنی خۆکار</button><button id="cl">لابردنی هەموو وایەرەکان</button></div>
+<b>وایەرە بەستراوەکان</b><div class="row" id="wl"></div>
+</section>
+
+<section><h2>خشتەی داتا</h2><div id="tb"></div><div class="row"><button id="rs">پاککردنەوەی خشتەکان</button></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
+const view=$('view'),R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.domElement.className='gl';view.prepend(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,200),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+S.add(new THREE.HemisphereLight(0xffffff,0x444455,.85));const dl=new THREE.DirectionalLight(0xffffff,.6);dl.position.set(4,12,8);dl.castShadow=true;Object.assign(dl.shadow.camera,{left:-12,right:12,top:12,bottom:-12});dl.shadow.bias=-.001;S.add(dl);
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.4},o)),metal=()=>mat(0xd3dade,{metalness:.75,roughness:.22});
+function add(g,m,x,y,z,p){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||S).add(o);return o}
+const box=(w,h,d,c,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),mat(c),x,y,z),cyl=(r,h,m,x,y,z,p)=>add(new THREE.CylinderGeometry(r,r,h,24),m,x,y,z,p);
+function face(w,h,x,y,z,draw){const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);const t=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.position.set(x,y,z);S.add(m);m.set=v=>{const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);draw(g,c.width,c.height,v);t.needsUpdate=true};m.set(0);return m}
+const text=(s,x,y,z,w)=>face(w,w/6,x,y,z,(g,W,H)=>{g.font='bold 54px Vazirmatn,Tahoma';g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.strokeStyle='#000';g.strokeText(s,W/2,H/2);g.fillStyle='#fff';g.fillText(s,W/2,H/2)});
+box(19,.4,11,0x9b6b43,0,-.3,0);
+
+box(3.4,2.4,2,0xdfe4e7,-7,1.1,-2);
+const hv=face(3.1,2.1,-7,1.15,-.98,(g,w,h,v)=>{g.fillStyle='#cfd6da';g.fillRect(0,0,w,h);g.fillStyle='#0b7285';g.fillRect(0,0,w,60);g.fillStyle='#fff';g.font='bold 32px sans-serif';g.textAlign='center';g.fillText('HIGH VOLTAGE 10 kV',w/2,42);g.fillStyle='#07150f';g.fillRect(120,90,272,100);g.fillStyle='#69f0ae';g.font='bold 70px monospace';g.fillText((+v).toFixed(1)+' kV',w/2,165)});
+for(const x of[-4.2,-2]){cyl(.6,.35,mat(0x2b3136),x,.1,0)}
+cyl(.12,3,mat(0xe9ecef),-4.2,1.6,0);cyl(.07,.9,metal(),-3.75,3,0).rotation.z=Math.PI/2;
+const ball=new THREE.Group();S.add(ball);ball.position.set(-2,0,0);
+cyl(.1,2.6,mat(0xadd8e6,{transparent:true,opacity:.75}),0,1.55,0,ball);
+const sph=add(new THREE.SphereGeometry(1,32,24),metal(),0,3,0,ball);
+
+box(4.4,.7,2.6,0xe4e7e9,3.6,.25,0);
+const cup=add(new THREE.CylinderGeometry(1.15,1.15,2.4,32,1,true),mat(0xb8c2c8,{metalness:.7,side:THREE.DoubleSide,transparent:true,opacity:.6}),3,2.5,0);
+cyl(1.15,.08,metal(),3,1.32,0);cyl(.15,.7,metal(),3,.95,0);box(.6,.45,.45,0x1c7ed6,4.6,.82,-.6);
+text('10 nF',4.6,1.45,-.6,1.6);text('کوپی فەرەدەی',3,4.6,0,3);text('ئەمپلیفایەر',3.6,.3,1.34,2.6);text('سەرچاوەی ڤۆڵتیەی بەرز',-7,3,-2,3.8);
+
+box(3,2.5,.6,0xf2b705,7.6,1.15,-2.6);
+const vm=face(2.7,2.2,7.6,1.2,-2.28,(g,w,h,v)=>{const cx=w/2,cy=270,A=a=>Math.PI*(1.22+.56*a);g.fillStyle='#f8f6ee';g.fillRect(10,10,w-20,270);g.strokeStyle=g.fillStyle='#222';g.lineWidth=3;g.textAlign='center';g.font='24px sans-serif';for(let i=0;i<=30;i++){const a=A(i/30),r=i%5?198:186;g.beginPath();g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.lineTo(cx+Math.cos(a)*212,cy+Math.sin(a)*212);g.stroke();if(!(i%10))g.fillText(i/10,cx+Math.cos(a)*165,cy+Math.sin(a)*165+8)}g.font='bold 40px sans-serif';g.fillText('V DC',cx,190);const a=A(Math.min(1,v/3));g.strokeStyle='#d6212a';g.lineWidth=6;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*205,cy+Math.sin(a)*205);g.stroke();g.fillStyle='#07150f';g.fillRect(100,295,w-200,h-305);g.fillStyle='#69f0ae';g.font='bold 76px monospace';g.fillText((+v).toFixed(3)+' V',cx,h-30)});
+
+const rod=new THREE.Group();S.add(rod);const rodHome=V(.6,.15,2.8);rod.position.copy(rodHome);
+cyl(.16,1.8,mat(0x343a40),0,0,0,rod).rotation.z=Math.PI/2;add(new THREE.SphereGeometry(.2,16,12),metal(),1,0,0,rod);
+
+const T={},RED=0xe03131,BLK=0x222222,BLUE=0x1c7ed6,GRN=0x2f9e44;
+function term(id,x,y,z,c,name,lab){const o=add(new THREE.SphereGeometry(.24,16,12),mat(c),x,y,z);o.add(new THREE.Mesh(new THREE.TorusGeometry(.27,.07,8,20),metal()));T[id]={o,p:o.position,name,c};if(lab)text(lab,x,y+.55,z+.1,1.9)}
+term('hp',-6.2,.45,-.75,RED,'سەرچاوە +','+');term('hn',-7.8,.45,-.75,BLUE,'سەرچاوە −','−');
+term('a',-4.2,3,0,RED,'کێبڵی ڤۆڵتیە بەرز (a)','a');term('d',-.5,.15,2.8,BLK,'دەسکی داڕشتنەوە (d)','d');
+term('e',-2.5,.15,4.2,GRN,'ئەرز','⏚ ئەرز');term('g',2,.45,1.45,GRN,'ئەرزی ئەمپلیفایەر','⏚');
+term('op',4.4,.45,1.45,RED,'دەرچوو +','+');term('on',5.4,.45,1.45,BLUE,'دەرچوو −','−');
+term('vp',8.2,.15,-1.8,RED,'ڤۆڵتمیتەر +','+');term('vn',7,.15,-1.8,BLUE,'ڤۆڵتمیتەر −','−');
+
+let wires=[],sel=null,pick=null,d=2.5,U=1,on=false,qs=0,qc=0,info=null,clean=false,busy=false,data={rec:{},my:{}};
+try{data=JSON.parse(localStorage.getItem('spherelab'))||data}catch(e){}
+const keep=()=>{try{localStorage.setItem('spherelab',JSON.stringify(data))}catch(e){}};
+function addWire(x,y){if(x===y||wires.some(w=>(w.x===x&&w.y===y)||(w.x===y&&w.y===x)))return;const p=T[x].p,q=T[y].p,m=p.clone().add(q).multiplyScalar(.5);m.y=Math.max(p.y,q.y)+.7+p.distanceTo(q)*.08;m.z+=.6;
+const curve=new THREE.QuadraticBezierCurve3(p.clone(),m,q.clone()),c=[x,y].includes('e')?GRN:[x,y].includes('hp')||[x,y].includes('op')?RED:BLUE;
+wires.push({x,y,curve,o:add(new THREE.TubeGeometry(curve,40,.07,8),mat(c),0,0,0)})}
+function cut(w){S.remove(w.o);w.o.geometry.dispose();wires.splice(wires.indexOf(w),1);if(pick===w)pick=null}
+function nets(){const P={};for(const k in T)P[k]=k;const f=k=>P[k]===k?k:(P[k]=f(P[k]));wires.forEach(w=>P[f(w.x)]=f(w.y));return f}
+function ok(){const f=nets(),s=(a,b)=>f(a)===f(b);return{hv:s('hp','a')&&s('hn','e')&&!s('hp','e'),rod:s('d','e'),amp:s('g','e')&&s('op','vp')&&s('on','vn')&&!s('op','on')&&!s('op','e')}}
+function update(){hv.set(on?U:0);vm.set(ok().amp?qc/10:0);sph.scale.setScalar(d*.22);sph.material.emissive.setHex(qs?0x661111:0);
+$('uo').textContent=U+' kV';$('pw').textContent=on?'⏻ داگیرساوە':'⏻ کوژاوە';$('pw').classList.toggle('on',on);
+$('live').innerHTML=`<b>گۆ: ${qs?'بارگاوییە':'بەتاڵە'}</b><b dir="ltr">U_A = ${(ok().amp?qc/10:0).toFixed(3)} V</b><b dir="ltr">Q = ${(ok().amp?qc:0).toFixed(2)} nAs</b>`;
+$('wl').replaceChildren(...wires.map(w=>{const b=document.createElement('button');b.textContent='× '+T[w.x].name+' ↔ '+T[w.y].name;b.onclick=()=>{cut(w);update()};return b}))}
+function move(o,to,done){busy=true;const home=o.position.clone();let t0=performance.now(),back=false,from=home,end=to;(function step(t){const k=Math.min(1,Math.max(0,(t-t0)/550));o.position.lerpVectors(from,end,k);o.position.y+=Math.sin(k*Math.PI)*2.2;if(k<1)return requestAnimationFrame(step);if(!back){back=true;done();update();from=to;end=home;t0=t+250;return requestAnimationFrame(step)}o.position.copy(home);busy=false})(t0)}
+const tip=V(-3.3+d*.1,0,0),ballHome=V(-2,0,0);
+const act=(id,fn)=>$(id).onclick=()=>{if(!busy)fn()};
+act('s1',()=>{if(!ok().rod){say('سەرەتا دەسکی (d) بە ئەرز ببەستە.');return}move(rod,V(-3+d*.22,3,0),()=>{qs=0;say('گۆکە داڕێژرایەوە ✓')})});
+act('s2',()=>{if(!ok().hv||!on){say('سەرچاوە + ← a و سەرچاوە − ← ئەرز ببەستە و سەرچاوە داگیرسێنە.');return}move(ball,V(-3.3+d*.22,0,0),()=>{qs=4*Math.PI*8.85e-12*d/200*U*1000*1e9*(1+(Math.random()-.5)*.04);say('گۆکە بارگاوی بوو ✓')})});
+act('s3',()=>{if(!ok().rod){say('سەرەتا دەسکی (d) بە ئەرز ببەستە.');return}move(rod,V(2,3.7,0),()=>{qc=0;clean=true;info=null;say('کوپەکە داڕێژرایەوە ✓')})});
+act('s4',()=>{if(!ok().amp){say('ئەرزی ئەمپلیفایەر و دەرچووەکانی بۆ ڤۆڵتمیتەر ببەستە.');return}if(!qs){say('گۆکە بەتاڵە. سەرەتا بارگاوی بکە.');return}move(ball,V(3,-.6,0),()=>{info=clean?{d,U:info?info.U:qU}:null;qc+=qs;qs=0;clean=false;say(info?'خوێندنەوە دەرکەوت ✓ تۆماری بکە':'کوپەکە نەداڕێژرابووەوە! دووبارەی بکەرەوە.')})});
+let qU=1;const s2=$('s2').onclick;$('s2').onclick=()=>{qU=U;s2()};
+$('rc').onclick=()=>{if(!info||!ok().amp){say('پێوانەیەکی نوێ نییە.');return}data.rec[info.d+'_'+info.U]=qc.toFixed(2);info=null;keep();fill();say('تۆمار کرا ✓')};
+function chips(){$('db').replaceChildren(...[2.5,3,3.5].map(v=>{const b=document.createElement('button');b.textContent='d = '+v.toFixed(1)+' cm';if(v===d)b.className='on';b.onclick=()=>{if(busy)return;d=v;qs=0;chips();update()};return b}))}
+const setU=v=>{U=Math.max(1,Math.min(10,v));update()};$('um').onclick=()=>setU(U-1);$('up').onclick=()=>setU(U+1);
+$('pw').onclick=()=>{on=!on;update()};
+const clearW=()=>{[...wires].forEach(cut);if(sel)T[sel].o.scale.setScalar(1);sel=null};
+$('cl').onclick=()=>{clearW();update()};
+$('au').onclick=()=>{clearW();[['hp','a'],['hn','e'],['d','e'],['g','e'],['op','vp'],['on','vn']].forEach(w=>addWire(...w));say('سوڕەکە بەسترا ✓');update()};
+
+const D=[2.5,3,3.5],Us=[1,2,3,4,5,6,7,8,9,10];
+$('tb').innerHTML=`<b>خشتەی ١: Q (nAs)</b><table><tr><th>U (kV)</th>${D.map(v=>`<th>d = ${v.toFixed(1)} cm</th>`).join('')}</tr>${Us.map(u=>`<tr><td>${u.toFixed(1)}</td>${D.map(v=>`<td><input inputmode="decimal" data-k="${v}_${u}" aria-label="Q, d ${v}, U ${u}"></td>`).join('')}</tr>`).join('')}</table><b>خشتەی ٢</b><table><tr><th>d (cm)</th><th>C (pF)</th><th>ε₀ (10⁻¹² As/Vm)</th></tr>${D.map((v,i)=>`<tr><td>${v.toFixed(1)}</td><td id="c${i}"></td><td id="e${i}"></td></tr>`).join('')}</table>`;
+const num=v=>parseFloat(String(v||'').replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>c.charCodeAt(0)&15).replace(/[\u066b,]/,'.'));
+function fill(){document.querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k;if(i!==document.activeElement)i.value=data.my[k]||'';i.placeholder=data.rec[k]||''});
+D.forEach((v,i)=>{let a=0,b=0;Us.forEach(u=>{const k=v+'_'+u,q=num(data.my[k]||data.rec[k]);if(q>0){a+=u*q;b+=u*u}});const C=b?a/b:0;$('c'+i).textContent=C?C.toFixed(2):'—';$('e'+i).textContent=C?(C/(2*Math.PI*v/100)).toFixed(2):'—'})}
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;data.my[k]=e.target.value;keep();fill()});
+let arm=0;$('rs').onclick=()=>{if(Date.now()-arm<3000){data={rec:{},my:{}};keep();fill();$('rs').textContent='پاککردنەوەی خشتەکان'}else{arm=Date.now();$('rs').textContent='دڵنیایت؟ دووبارە دابگرە'}};
+
+let th=0,ph=.95,zm=1,part=1;const tg=V(0,1,0);
+function place(){const r=Math.max(17,23/cam.aspect)*part*zm;cam.position.set(tg.x+r*Math.sin(ph)*Math.sin(th),tg.y+r*Math.cos(ph),tg.z+r*Math.sin(ph)*Math.cos(th));cam.lookAt(tg)}
+function size(){R.setSize(view.clientWidth,view.clientHeight);cam.aspect=view.clientWidth/view.clientHeight;cam.updateProjectionMatrix();place()}
+addEventListener('resize',size);size();
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const a=b.dataset.f.split(',').map(Number);tg.set(a[0],a[1],a[2]);ph=a[3];part=a[4];th=0;zm=1;place()});
+const zoom=k=>{zm=Math.min(1.6,Math.max(.25,zm*k));place()};$('zi').onclick=()=>zoom(.85);$('zo').onclick=()=>zoom(1.18);
+const el=R.domElement,ptr=new Map();let moved=0,pd=0;
+const scr=v=>{const p=v.clone().project(cam);return[(p.x+1)/2*el.clientWidth,(1-p.y)/2*el.clientHeight]};
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=ptr.size===1?0:99;pd=0};
+el.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+if(ptr.size===2){const[a,b]=[...ptr.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)zoom(pd/n);pd=n}else if(moved>18){th-=dx*.008;ph=Math.min(1.4,Math.max(.05,ph-dy*.008));place()}};
+el.onpointercancel=e=>ptr.delete(e.pointerId);
+el.onpointerup=e=>{ptr.delete(e.pointerId);if(moved>18||ptr.size)return;const r=el.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,dist=v=>{const s=scr(v);return Math.hypot(s[0]-x,s[1]-y)};
+if(pick){pick.o.material.emissive.setHex(0);pick=null}
+let best=null,bd=26;for(const k in T){const q=dist(T[k].p);if(q<bd){bd=q;best=k}}
+if(best){if(!sel){sel=best;T[best].o.scale.setScalar(1.6);say(T[best].name+' — جەمسەری دووەم هەڵبژێرە')}else{T[sel].o.scale.setScalar(1);if(sel!==best){addWire(sel,best);say('وایەر بەسترا ✓')}sel=null;update()}return}
+bd=26;wires.forEach(w=>w.curve.getPoints(80).forEach(p=>{const q=dist(p);if(q<bd){bd=q;pick=w}}));
+if(pick){pick.o.material.emissive.setHex(0x997700);say('دەست لە × بدە بۆ لابردن')}};
+const xb=document.createElement('button');xb.textContent='×';xb.setAttribute('aria-label','لابردنی وایەر');xb.style.cssText='position:absolute;display:none;width:42px;height:42px;padding:0;transform:translate(-50%,-50%);background:#e03131;color:#fff;border:2px solid #fff;font-size:26px;line-height:1';view.append(xb);
+xb.onclick=()=>{if(pick){cut(pick);say('وایەر لابرا');update()}};
+chips();update();fill();document.fonts&&document.fonts.ready.then(update);
+(function loop(){requestAnimationFrame(loop);if(pick){const s=scr(pick.curve.getPoint(.5));xb.style.left=s[0]+'px';xb.style.top=s[1]+'px';xb.style.display='block'}else xb.style.display='none';R.render(S,cam)})();
+</script>
+</body>
+</html>
